@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src https://script.google.com https://*.googleusercontent.com; base-uri 'none'; form-action 'none'"><title>La Popote — Pilote V1.18.0</title><style>
+html,body{height:100%;margin:0;font:14px system-ui;color:#10243a;background:#f4f5f7}body{display:flex;flex-direction:column}header{padding:9px 14px;background:#10243a;color:white;font-weight:600}small{display:block;color:#ffdf92;font-weight:400}iframe{display:block;border:0;width:100%;flex:1;min-height:0}#state{padding:7px 14px;background:#fff0d4}
+</style></head><body><header>La Popote · V1.18.0 — pilote indépendant<small>Compte fictif uniquement · aucun paiement réel</small></header><div id="state" role="status">Ouverture du pilote…</div><iframe id="app" title="La Popote fictive" referrerpolicy="no-referrer"></iframe><script>
+'use strict';
+const URL_TEST='https://script.google.com/macros/s/AKfycby_JrHOri2YfFlgZ5eVREk-YEsVzZB5O-bWret7Hp2UIkspza5d1TkY8BnZYNARfimF/exec?pont=1';
+const KEY='popote_pilote_118_fictif_only',TYPE='POPOTE_PILOTE_118_V1',MAXAGE=30*24*60*60*1000;
+const frame=document.getElementById('app'),status=document.getElementById('state');
+let peer=null; const validToken=t=>typeof t==='string'&&/^[a-f0-9-]{72}$/i.test(t);
+function googleOrigin(origin){try{const u=new URL(origin);return u.protocol==='https:'&&(u.hostname==='script.google.com'||u.hostname==='script.googleusercontent.com'||u.hostname.endsWith('-script.googleusercontent.com'));}catch(e){return false;}}
+function descendant(w){try{for(let i=0;w&&i<12;i++){if(w===frame.contentWindow)return true;const p=w.parent;if(p===w)break;w=p;}}catch(e){}return false;}
+function read(){const raw=localStorage.getItem(KEY);if(!raw)return null;let x;try{x=JSON.parse(raw);}catch(e){localStorage.removeItem(KEY);return null;}if(!x||!validToken(x.token)||!Number.isFinite(x.expires)||x.expires<=Date.now()){localStorage.removeItem(KEY);return null;}return x.token;}
+window.addEventListener('message',e=>{
+ const d=e.data;if(!d||d.type!==TYPE||typeof d.id!=='string'||!/^[a-f0-9-]{36}$/i.test(d.id)||!googleOrigin(e.origin)||!descendant(e.source)||!['hello','read','write','clear'].includes(d.action))return;
+ // This dynamic Google-origin handshake is for the synthetic pilot only. Never reuse it for live credentials.
+ if(d.action==='hello'){peer={source:e.source,origin:e.origin};}
+ else if(!peer||e.source!==peer.source||e.origin!==peer.origin)return;
+ let result={ok:true};try{
+  if(d.action==='read')result.token=read();
+  if(d.action==='write'){if(!validToken(d.token))throw new Error('Invalid marker');localStorage.setItem(KEY,JSON.stringify({token:d.token,expires:Date.now()+MAXAGE}));if(read()!==d.token)throw new Error('Write failed');}
+  if(d.action==='clear'){localStorage.removeItem(KEY);if(read()!==null)throw new Error('Clear failed');}
+  status.textContent=d.action==='clear'?'Mémoire du pilote effacée.':d.action==='write'?'Session fictive mémorisée.':d.action==='read'?(result.token?'Session fictive retrouvée.':'Aucune session fictive mémorisée.'):'Pont de test actif.';
+ }catch(err){result={ok:false};status.textContent='Mémoire du pilote indisponible.';}
+ e.source.postMessage({type:TYPE+'_RESULT',id:d.id,...result},e.origin);
+});
+frame.src=URL_TEST;
+</script></body></html>
